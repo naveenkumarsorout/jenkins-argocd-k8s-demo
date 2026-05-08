@@ -45,7 +45,7 @@ spec:
 
     environment {
         SERVICE_NAME    = 'dealer-service'
-        REGISTRY        = 'docker.io/yourorg'
+        REGISTRY        = 'docker.io/naveenkumarsorout'
         IMAGE_NAME      = "${REGISTRY}/${SERVICE_NAME}"
         IMAGE_TAG       = "${env.GIT_COMMIT?.take(8) ?: 'latest'}"
         HELM_VALUES_DIR = 'helm/dealer-service'
@@ -179,7 +179,7 @@ spec:
                             git config user.name "Jenkins CI"
                             git add ${HELM_VALUES_DIR}/values-dev.yaml
                             git commit -m "ci(${SERVICE_NAME}): update image tag to ${IMAGE_TAG} [skip ci]"
-                            git push https://\${GIT_USER}:\${GIT_TOKEN}@github.com/yourorg/jenkins-argocd-k8s-demo.git HEAD:${BRANCH_NAME}
+                            git push https://\${GIT_USER}:\${GIT_TOKEN}@github.com/naveenkumarsorout/jenkins-argocd-k8s-demo.git HEAD:${BRANCH_NAME}
                         """
                     }
                 }

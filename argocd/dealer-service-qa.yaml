@@ -16,7 +16,7 @@ spec:
   project: microservices
 
   source:
-    repoURL: https://github.com/yourorg/jenkins-argocd-k8s-demo.git
+    repoURL: https://github.com/naveenkumarsorout/jenkins-argocd-k8s-demo.git
     targetRevision: main
     path: helm/dealer-service
     helm:

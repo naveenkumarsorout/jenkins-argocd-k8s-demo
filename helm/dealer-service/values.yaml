@@ -1,7 +1,7 @@
 replicaCount: 2
 
 image:
-  repository: docker.io/yourorg/dealer-service
+  repository: docker.io/naveenkumarsorout/dealer-service
   pullPolicy: IfNotPresent
   tag: "latest"
 

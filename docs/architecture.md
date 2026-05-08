@@ -138,4 +138,4 @@ Alternatively, ArgoCD's "History and Rollback" feature allows syncing to any pre
 - Container images run as non-root (UID 1000) with `readOnlyRootFilesystem: true` and all capabilities dropped.
 - A `/tmp` emptyDir volume is mounted for processes that need write access to a temporary directory.
 - ArgoCD uses a dedicated service account with RBAC scoped to the `ms-dev`, `ms-qa`, and `ms-prod` namespaces. It cannot modify the `argocd` or `kube-system` namespaces.
-- The ArgoCD AppProject `microservices` restricts source repositories to `github.com/yourorg/*` and destination clusters to `kubernetes.default.svc`, preventing exfiltration of cluster credentials to an attacker-controlled repository.
+- The ArgoCD AppProject `microservices` restricts source repositories to `github.com/naveenkumarsorout/*` and destination clusters to `kubernetes.default.svc`, preventing exfiltration of cluster credentials to an attacker-controlled repository.

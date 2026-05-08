@@ -348,25 +348,25 @@ curl http://localhost:8082/actuator/health
 
 ### Replace the placeholder org name
 
-Every file in this repo uses `yourorg` as the GitHub username/org placeholder. Replace it with your actual GitHub username before doing anything else:
+Every file in this repo uses `naveenkumarsorout` as the GitHub username/org placeholder. Replace it with your actual GitHub username before doing anything else:
 
 ```bash
 # macOS
 find . -type f \
   ! -path './.git/*' \
   ! -path './target/*' \
-  -exec grep -l 'yourorg' {} \; \
-  | xargs sed -i '' 's/yourorg/YOUR_GITHUB_USERNAME/g'
+  -exec grep -l 'naveenkumarsorout' {} \; \
+  | xargs sed -i '' 's/naveenkumarsorout/YOUR_GITHUB_USERNAME/g'
 
 # Linux
 find . -type f \
   ! -path './.git/*' \
   ! -path './target/*' \
-  -exec grep -l 'yourorg' {} \; \
-  | xargs sed -i 's/yourorg/YOUR_GITHUB_USERNAME/g'
+  -exec grep -l 'naveenkumarsorout' {} \; \
+  | xargs sed -i 's/naveenkumarsorout/YOUR_GITHUB_USERNAME/g'
 
 # Verify nothing is left
-grep -r 'yourorg' . --exclude-dir='.git' --exclude-dir='target'
+grep -r 'naveenkumarsorout' . --exclude-dir='.git' --exclude-dir='target'
 ```
 
 ### Create the GitHub repository
@@ -667,7 +667,7 @@ In SonarQube: Administration → Configuration → Webhooks → Create
 Update the image registry in the Jenkinsfile and values files to match your username:
 
 ```bash
-# Already done if you ran the yourorg replacement in section 6
+# Already done if you ran the naveenkumarsorout replacement in section 6
 # Double-check:
 grep -r 'docker.io/' helm/ services/ --include='*.yaml' --include='Jenkinsfile'
 ```

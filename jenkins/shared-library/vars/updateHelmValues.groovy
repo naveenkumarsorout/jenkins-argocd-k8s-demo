@@ -19,7 +19,7 @@ def call(Map config) {
             git config user.name "Jenkins CI"
             git add ${valuesFile}
             git commit -m "ci(${serviceName}): update image tag to ${imageTag} [skip ci]"
-            git push https://\${GIT_USER}:\${GIT_TOKEN}@github.com/yourorg/jenkins-argocd-k8s-demo.git HEAD:${branch}
+            git push https://\${GIT_USER}:\${GIT_TOKEN}@github.com/naveenkumarsorout/jenkins-argocd-k8s-demo.git HEAD:${branch}
         """
     }
 }
