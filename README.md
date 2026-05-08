@@ -1,6 +1,6 @@
 # CI/CD Platform — Jenkins + ArgoCD + Kubernetes
 
-Monorepo containing two Spring Boot microservices (**dealer-service**, **inventory-service**) and the complete CI/CD platform used to build, test, and deploy them. Jenkins handles the CI pipeline; ArgoCD owns the deployment side using GitOps.
+Repo containing two Spring Boot microservices (**dealer-service**, **inventory-service**) and the complete CI/CD platform used to build, test, and deploy them. Jenkins handles the CI pipeline; ArgoCD owns the deployment side using GitOps.
 
 Built to replace a fully manual, ticket-driven deployment process that took 45–60 minutes end-to-end and had no automated quality gate or rollback story.
 
