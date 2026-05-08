@@ -1,0 +1,31 @@
+replicaCount: 2
+
+image:
+  tag: "stable"
+
+ingress:
+  hosts:
+    - host: inventory-qa.internal
+      paths:
+        - path: /
+          pathType: Prefix
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 70
+
+env:
+  SPRING_PROFILES_ACTIVE: "qa"
+
+configMap:
+  LOG_LEVEL: "INFO"

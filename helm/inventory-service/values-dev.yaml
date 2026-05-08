@@ -1,0 +1,28 @@
+replicaCount: 1
+
+image:
+  tag: "a1b2c3d4"
+
+ingress:
+  hosts:
+    - host: inventory-dev.internal
+      paths:
+        - path: /
+          pathType: Prefix
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi
+
+autoscaling:
+  enabled: false
+
+env:
+  SPRING_PROFILES_ACTIVE: "dev"
+
+configMap:
+  LOG_LEVEL: "DEBUG"

@@ -1,0 +1,204 @@
+@Library('cicd-shared-library') _
+
+pipeline {
+    agent {
+        kubernetes {
+            label 'jenkins-agent'
+            defaultContainer 'maven'
+            yaml """
+apiVersion: v1
+kind: Pod
+spec:
+  containers:
+  - name: maven
+    image: maven:3.9.6-eclipse-temurin-17-alpine
+    command: ['cat']
+    tty: true
+    resources:
+      requests:
+        memory: "512Mi"
+        cpu: "500m"
+      limits:
+        memory: "1Gi"
+        cpu: "1000m"
+    volumeMounts:
+    - name: maven-cache
+      mountPath: /root/.m2
+  - name: docker
+    image: docker:24.0-dind
+    securityContext:
+      privileged: true
+    env:
+    - name: DOCKER_TLS_CERTDIR
+      value: ""
+  - name: yq
+    image: mikefarah/yq:4.40.5
+    command: ['cat']
+    tty: true
+  volumes:
+  - name: maven-cache
+    persistentVolumeClaim:
+      claimName: maven-repo-pvc
+"""
+        }
+    }
+
+    environment {
+        SERVICE_NAME    = 'inventory-service'
+        REGISTRY        = 'docker.io/yourorg'
+        IMAGE_NAME      = "${REGISTRY}/${SERVICE_NAME}"
+        IMAGE_TAG       = "${env.GIT_COMMIT?.take(8) ?: 'latest'}"
+        HELM_VALUES_DIR = 'helm/inventory-service'
+        GIT_CREDENTIALS = credentials('github-credentials')
+        SONAR_TOKEN     = credentials('sonarqube-token')
+    }
+
+    options {
+        timeout(time: 30, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+        disableConcurrentBuilds()
+        timestamps()
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                echo "==> [Checkout] Cloning repository for ${SERVICE_NAME}"
+                checkout scm
+                script {
+                    env.GIT_COMMIT_SHORT = sh(
+                        script: "git rev-parse --short HEAD",
+                        returnStdout: true
+                    ).trim()
+                    env.IMAGE_TAG = env.GIT_COMMIT_SHORT
+                    env.BRANCH_NAME_SAFE = env.BRANCH_NAME?.replaceAll('/', '-') ?: 'main'
+                    echo "Branch: ${env.BRANCH_NAME} | Commit: ${env.IMAGE_TAG}"
+                }
+            }
+        }
+
+        stage('Maven Build') {
+            steps {
+                echo "==> [Maven Build] Compiling ${SERVICE_NAME}"
+                dir("services/${SERVICE_NAME}") {
+                    sh 'mvn clean package -DskipTests -B -q'
+                    sh 'ls -lh target/*.jar'
+                }
+            }
+        }
+
+        stage('Unit Tests') {
+            steps {
+                echo "==> [Unit Tests] Running test suite for ${SERVICE_NAME}"
+                dir("services/${SERVICE_NAME}") {
+                    sh 'mvn test -B'
+                }
+            }
+            post {
+                always {
+                    junit "services/${SERVICE_NAME}/target/surefire-reports/*.xml"
+                    jacoco(
+                        execPattern: "services/${SERVICE_NAME}/target/jacoco.exec",
+                        classPattern: "services/${SERVICE_NAME}/target/classes",
+                        sourcePattern: "services/${SERVICE_NAME}/src/main/java"
+                    )
+                }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                echo "==> [SonarQube] Running static analysis for ${SERVICE_NAME}"
+                dir("services/${SERVICE_NAME}") {
+                    withSonarQubeEnv('sonarqube-server') {
+                        sh """
+                            mvn sonar:sonar \
+                                -Dsonar.projectKey=${SERVICE_NAME} \
+                                -Dsonar.projectName='${SERVICE_NAME}' \
+                                -Dsonar.host.url=${SONAR_HOST_URL} \
+                                -Dsonar.token=${SONAR_TOKEN} \
+                                -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml \
+                                -B -q
+                        """
+                    }
+                }
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('Docker Build & Push') {
+            steps {
+                echo "==> [Docker] Building image ${IMAGE_NAME}:${IMAGE_TAG}"
+                container('docker') {
+                    dir("services/${SERVICE_NAME}") {
+                        withCredentials([usernamePassword(
+                            credentialsId: 'dockerhub-credentials',
+                            usernameVariable: 'DOCKER_USER',
+                            passwordVariable: 'DOCKER_PASS'
+                        )]) {
+                            sh """
+                                echo \$DOCKER_PASS | docker login docker.io -u \$DOCKER_USER --password-stdin
+                                docker build \
+                                    --build-arg BUILD_DATE=\$(date -u +%Y-%m-%dT%H:%M:%SZ) \
+                                    --build-arg GIT_COMMIT=${IMAGE_TAG} \
+                                    --label "git.commit=${IMAGE_TAG}" \
+                                    --label "build.number=${BUILD_NUMBER}" \
+                                    -t ${IMAGE_NAME}:${IMAGE_TAG} \
+                                    -t ${IMAGE_NAME}:latest \
+                                    .
+                                docker push ${IMAGE_NAME}:${IMAGE_TAG}
+                                docker push ${IMAGE_NAME}:latest
+                                docker rmi ${IMAGE_NAME}:${IMAGE_TAG} ${IMAGE_NAME}:latest || true
+                            """
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Update Helm Values') {
+            steps {
+                echo "==> [Helm Update] Patching image tag to ${IMAGE_TAG} in ${HELM_VALUES_DIR}"
+                container('yq') {
+                    sh """
+                        yq e '.image.tag = "${IMAGE_TAG}"' -i ${HELM_VALUES_DIR}/values-dev.yaml
+                        echo "Updated dev values:"
+                        yq e '.image.tag' ${HELM_VALUES_DIR}/values-dev.yaml
+                    """
+                }
+                script {
+                    withCredentials([usernamePassword(
+                        credentialsId: 'github-credentials',
+                        usernameVariable: 'GIT_USER',
+                        passwordVariable: 'GIT_TOKEN'
+                    )]) {
+                        sh """
+                            git config user.email "jenkins-bot@demo.internal"
+                            git config user.name "Jenkins CI"
+                            git add ${HELM_VALUES_DIR}/values-dev.yaml
+                            git commit -m "ci(${SERVICE_NAME}): update image tag to ${IMAGE_TAG} [skip ci]"
+                            git push https://\${GIT_USER}:\${GIT_TOKEN}@github.com/yourorg/jenkins-argocd-k8s-demo.git HEAD:${BRANCH_NAME}
+                        """
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "==> Pipeline SUCCESS: ${SERVICE_NAME} image ${IMAGE_NAME}:${IMAGE_TAG} promoted to dev. ArgoCD will sync automatically."
+        }
+        failure {
+            echo "==> Pipeline FAILED: ${SERVICE_NAME} build #${BUILD_NUMBER} on branch ${BRANCH_NAME}. Check console output for errors."
+        }
+        unstable {
+            echo "==> Pipeline UNSTABLE: Tests may have failed for ${SERVICE_NAME}. Review test reports."
+        }
+        always {
+            cleanWs()
+        }
+    }
+}

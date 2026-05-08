@@ -1,0 +1,44 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: inventory-service-prod
+  namespace: argocd
+  labels:
+    app.kubernetes.io/name: inventory-service
+    environment: prod
+    team: platform
+  annotations:
+    notifications.argoproj.io/subscribe.on-sync-succeeded.slack: platform-alerts-prod
+    notifications.argoproj.io/subscribe.on-sync-failed.slack: platform-alerts-prod
+    notifications.argoproj.io/subscribe.on-health-degraded.slack: platform-alerts-prod
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: microservices
+
+  source:
+    repoURL: https://github.com/yourorg/jenkins-argocd-k8s-demo.git
+    targetRevision: main
+    path: helm/inventory-service
+    helm:
+      valueFiles:
+        - values.yaml
+        - values-prod.yaml
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ms-prod
+
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
+      - PrunePropagationPolicy=foreground
+      - PruneLast=true
+    retry:
+      limit: 2
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 10m
+
+  revisionHistoryLimit: 20

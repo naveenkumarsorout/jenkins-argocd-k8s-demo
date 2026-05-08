@@ -1,0 +1,15 @@
+apiVersion: v2
+name: inventory-service
+description: Helm chart for the Vehicle Inventory Microservice
+type: application
+version: 1.2.0
+appVersion: "1.0.0"
+home: https://github.com/yourorg/jenkins-argocd-k8s-demo
+maintainers:
+  - name: Platform Engineering
+    email: platform@demo.internal
+keywords:
+  - inventory
+  - vehicle
+  - microservice
+  - spring-boot
